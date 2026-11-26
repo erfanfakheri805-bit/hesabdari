@@ -1,0 +1,30 @@
+<Application x:Class="AccountingERP.Presentation.Wpf.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <!-- Calm ledger-paper palette: neutral surfaces, ink text, one deep green accent. -->
+        <SolidColorBrush x:Key="PageBrush" Color="#F4F5F7" />
+        <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="LineBrush" Color="#D8DCE3" />
+        <SolidColorBrush x:Key="InkBrush" Color="#1B2433" />
+        <SolidColorBrush x:Key="MutedBrush" Color="#5E6A7D" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#0B6E5F" />
+
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,6,24,6" />
+        </Style>
+
+        <Style x:Key="FieldValue" TargetType="TextBox">
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+            <Setter Property="FlowDirection" Value="LeftToRight" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,6" />
+        </Style>
+    </Application.Resources>
+</Application>
