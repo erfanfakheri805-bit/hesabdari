@@ -151,12 +151,13 @@ public class JalaliDateTests
     public void Dates_AreOrderedByYearMonthDay()
     {
         var earlier = new JalaliDate(1405, 9, 3);
+        var sameDay = new JalaliDate(1405, 9, 3);
         var later = new JalaliDate(1405, 10, 1);
 
         Assert.True(earlier < later);
         Assert.True(later > earlier);
-        Assert.True(earlier <= earlier);
-        Assert.True(earlier >= earlier);
+        Assert.True(earlier <= sameDay);
+        Assert.True(earlier >= sameDay);
         Assert.Equal(-1, Math.Sign(earlier.CompareTo(later)));
     }
 

@@ -224,6 +224,26 @@ vm_props = set(re.findall(r"string (\w+)[,)]", vm))
 report(bound <= vm_props, "all XAML bindings exist on MainViewModel: %s" % sorted(bound), str(sorted(bound - vm_props)))
 report("StartupUri" not in app_xaml, "App.xaml has no StartupUri (startup is code-driven)")
 
+# ---------------------------------------------------------------- 7b. WPF implicit usings
+# The WPF SDK does NOT add System.IO, System.Threading or System.Net.Http as implicit usings
+# (they clash with WPF types such as System.Windows.Shapes.Path). The first CI build failed on exactly this.
+wpf_needs = {
+    "System.IO": ("Path", "File", "Directory", "FileInfo", "DirectoryInfo", "StreamReader", "StreamWriter", "FileStream", "MemoryStream"),
+    "System.Threading": ("CancellationToken", "CancellationTokenSource", "SemaphoreSlim", "Interlocked", "Thread"),
+    "System.Net.Http": ("HttpClient",),
+}
+bad = []
+wpf_files = [p for p in cs_files if "/src/AccountingERP.Presentation.Wpf/" in p.as_posix()]
+for p in wpf_files:
+    raw = p.read_text(encoding="utf-8")
+    code = stripped[p]
+    for namespace, names in wpf_needs.items():
+        has_using = re.search(r"^\s*using\s+%s\s*;" % re.escape(namespace), raw, re.M) is not None
+        for name in names:
+            if re.search(r"(?<![\w.])%s\b" % name, code) and not has_using:
+                bad.append("%s uses %s but has no 'using %s;'" % (p.relative_to(ROOT), name, namespace))
+report(not bad, "WPF files import System.IO / System.Threading / System.Net.Http explicitly where they use them (%d files)" % len(wpf_files), "\n".join(sorted(set(bad))))
+
 # ---------------------------------------------------------------- 8. tests
 facts = theories = 0
 arity_bad = []

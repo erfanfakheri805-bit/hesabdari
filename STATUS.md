@@ -1,6 +1,6 @@
 # Project status — v0.1.0 (pre-release)
 
-Updated: 2026-11-25
+Updated after the first GitHub Actions run (fix 1)
 
 ## In short
 
@@ -15,9 +15,10 @@ The code was written in an environment with **no .NET SDK and no network access*
 
 | Item | State |
 |---|---|
-| All C#, XAML and project files compile | **Not compiled.** The first GitHub Actions run is the first real compile. |
-| 229 test cases (140 `[Fact]` + 14 `[Theory]` with 89 data rows) | **Written, never executed.** |
-| EF Core mapping (tables, keys, conversions, indexes) | **Never executed.** The integration tests exercise it in CI. |
+| All C#, XAML and project files compile | **First CI compile done:** Shared, Domain, Application, Infrastructure, UnitTests and IntegrationTests compiled. The WPF project failed with 10 × CS0103 (`Path`, `File`, `Directory` not found): WPF projects do not get `System.IO` as an implicit using. Fixed with `using System.IO;`; the fix itself has not been compiled yet. |
+| 229 test cases (140 `[Fact]` + 14 `[Theory]` with 89 data rows) | **Compiled, not yet executed:** the first build stopped before the test step. |
+| EF Core mapping (tables, keys, conversions, indexes) | **Compiled, not yet executed.** The integration tests exercise it in CI. |
+| Python steps on the GitHub Windows runner | **Passed:** the SQLite guard check (38 checks) and the static checks. |
 | SQLite guard triggers (`database/sqlite-guards.sql`) | **Executed** with Python's `sqlite3` (SQLite 3.45.1) against a schema shaped like the EF model: 38 checks pass, including idempotence. |
 | Money allocation algorithm | **Executed** as a Python port: the unit-test examples plus 20,000 random cases (exact sum, within one unit of the exact share, deterministic). |
 | Jalali dates used in tests | The expected values (Nowruz 1399–1406, leap years, fiscal-year boundaries, 3 Azar 1405 = 2026-11-24) were cross-checked with an independent Python implementation. The C# code itself uses .NET's `PersianCalendar`, which was **not run**. |
@@ -27,9 +28,18 @@ Size: 3,754 lines of production C#, 2,847 lines of tests.
 
 ## What to do first
 
-1. Create a GitHub repository, push, open **Actions → build**. Two plain-Python steps run first (guards: blocking; static checks: advisory), then restore, build, test, publish.
-2. If a step is red, send me the log of the **first** failing step. Most likely: a compile error (this is the first compile ever), a package version, or an EF detail the integration tests reveal.
+1. Upload the files of the latest fix to the repository and let **Actions → build** run again.
+2. If a step is red, send the log of the **first** failing step. The test step has not run yet, so the next likely findings are test failures (a Jalali-date expectation, an EF mapping detail, a database guard).
 3. When green: set `TreatWarningsAsErrors` to `true`, create the first migration (`scripts/add-migration.ps1`), bump the Microsoft packages to the latest 10.0.x patch.
+
+## Known restore warnings (warnings, not errors)
+
+NuGet audit reports these during restore; they do not stop the build:
+
+* `SQLitePCLRaw.lib.e_sqlite3 2.1.11` (high, GHSA-2m69-gcr7-jv3q / CVE-2025-6965): the bundled native SQLite is older than 3.50.2, where the upstream fix landed.
+  It needs attacker-controlled SQL to be exploited and this application only runs its own fixed queries. Plan: move to a patched SQLite build as soon as one is available for EF Core 10, and check that the app still starts.
+* `System.Security.Cryptography.Xml` / `Pkcs` 9.0.0 (several advisories) reach the Infrastructure project only through `Microsoft.EntityFrameworkCore.Design`, which is design-time tooling and is not shipped.
+  Plan: move the design-time tooling into a small project outside the solution so the main build no longer restores it.
 
 ## Phases of the build order
 

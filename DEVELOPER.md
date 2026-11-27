@@ -81,4 +81,6 @@ Move to the latest 10.0.x patch of the Microsoft packages (security fixes) as so
 
 * File-scoped namespaces, nullable reference types on, one public type per file (small related records may share a file).
 * `TreatWarningsAsErrors` is off until the first green CI run (see BUILD.md); switch it on afterwards.
+* The WPF project does **not** get `System.IO`, `System.Threading` or `System.Net.Http` as implicit usings (they clash with WPF types such as `Path`). Import them explicitly there;
+  the first CI build failed on exactly this and `scripts/static-checks.py` now checks it.
 * No `TODO`, placeholder buttons or fake data: unfinished things are listed in `STATUS.md`, not hidden in code.
