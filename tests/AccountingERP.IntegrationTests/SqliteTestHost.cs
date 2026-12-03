@@ -24,6 +24,8 @@ internal sealed class SqliteTestHost : IDisposable
 
     public string DatabasePath { get; }
 
+    public string BackupDirectory => Path.Combine(_directory, "backups");
+
     public static async Task<SqliteTestHost> CreateAsync()
     {
         var host = new SqliteTestHost();
@@ -38,11 +40,23 @@ internal sealed class SqliteTestHost : IDisposable
     public ServiceProvider CreateProvider(Action<IServiceCollection>? configure = null)
     {
         var services = new ServiceCollection();
-        services.AddAccountingPersistence(DatabasePath);
+        services.AddAccountingPersistence(DatabasePath, BackupDirectory);
         configure?.Invoke(services);
         var provider = services.BuildServiceProvider();
         _providers.Add(provider);
         return provider;
+    }
+
+    /// <summary>Closes every connection (and clears the pools) so that database files can be replaced.</summary>
+    public void ReleaseConnections()
+    {
+        foreach (var provider in _providers)
+        {
+            provider.Dispose();
+        }
+
+        _providers.Clear();
+        SqliteConnection.ClearAllPools();
     }
 
     public void Dispose()

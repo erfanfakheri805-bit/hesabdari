@@ -84,3 +84,31 @@ Move to the latest 10.0.x patch of the Microsoft packages (security fixes) as so
 * The WPF project does **not** get `System.IO`, `System.Threading` or `System.Net.Http` as implicit usings (they clash with WPF types such as `Path`). Import them explicitly there;
   the first CI build failed on exactly this and `scripts/static-checks.py` now checks it.
 * No `TODO`, placeholder buttons or fake data: unfinished things are listed in `STATUS.md`, not hidden in code.
+
+## Performance design (weak computers)
+
+The application measures the computer once at start (`PerformanceInfo`/`SystemProbe` in `Presentation.Wpf/Services/SettingsAndProbe.cs`) and picks a
+`PerformanceProfile` (`Shared/Performance`). The user can override the tier in Settings; "automatic" is the default.
+
+| Tier | Detected when | List page | Report page | SQLite cache | mmap | temp store |
+|---|---|---|---|---|---|---|
+| Low | under 3 GiB of memory or at most 2 cores | 50 | 100 | 2 MB | off | file |
+| Normal | under 7 GiB or at most 4 cores | 200 | 400 | 16 MB | 64 MB | file |
+| High | otherwise | 500 | 1,000 | 64 MB | 256 MB | memory |
+
+* **Paging everywhere:** lists and the ledger read one page at a time (`Skip/Take`); exports stream the ledger in chunks of 5,000 rows instead of loading it.
+* **Adaptive page size** (`AdaptivePageSize`): halves when a page takes more than 400 ms, grows by half when it takes less than 120 ms, always within the tier's limits.
+* **SQLite** (`SqliteTuning` + `SqlitePragmaInterceptor`): the tier's cache, mmap and temp-store pragmas are applied to every connection; WAL and `synchronous = FULL` stay on for every tier (safety first).
+* **Start-up:** the window is shown before any database work; one instance per data folder (a named mutex derived from the data path); the release is published ReadyToRun.
+* **Rendering:** without a graphics card or in a remote session the process uses `RenderMode.SoftwareOnly`; the XAML has no animations.
+* **GC:** concurrent garbage collection and tiered PGO are off in the project file (less background work and memory on small machines).
+
+Nothing here has been measured on real weak hardware yet (see STATUS.md); the numbers are conservative starting points, not results.
+
+## Money units on screens
+
+Money is stored in rials (`decimal` in code, `long` minor units in SQLite). `UiText.Unit` is the unit the screens show (rial or toman, from Settings).
+Everything the user reads goes through `UiText.Amount` / `AmountFormatter.Format`; everything the user **types** goes through
+`JournalForm.*(…, UiText.Unit)` / `AmountFormatter.TryParse(text, unit, …)`, which converts back to rials. Never parse a typed amount with `PersianText.TryParseAmount`
+alone in a screen: it knows nothing about the unit. CSV exports (`ReportInput.Plain`) follow the same unit and the column titles name it.
+

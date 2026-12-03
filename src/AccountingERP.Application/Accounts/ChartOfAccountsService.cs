@@ -128,6 +128,12 @@ public sealed class ChartOfAccountsService
         }, cancellationToken);
     }
 
+    public Task<IReadOnlyList<Account>> ListAccountsAsync(Guid companyId, CancellationToken cancellationToken = default) =>
+        _accounts.ListAsync(companyId, cancellationToken);
+
+    public Task<IReadOnlyList<DetailAccount>> ListDetailAccountsAsync(Guid companyId, CancellationToken cancellationToken = default) =>
+        _details.ListAsync(companyId, cancellationToken);
+
     private async Task EnsureCodeFreeAsync(Account account, CancellationToken cancellationToken)
     {
         if (await _accounts.CodeExistsAsync(account.CompanyId, account.Code, cancellationToken))

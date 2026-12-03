@@ -1,20 +1,46 @@
 using System.Data.Common;
+using System.Globalization;
 using System.Text;
+using AccountingERP.Shared.Performance;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace AccountingERP.Infrastructure.Persistence;
 
-/// <summary>Per-connection SQLite settings: foreign keys, busy timeout and full durability.</summary>
+/// <summary>
+/// SQLite memory settings tuned to the computer the application runs on (see <see cref="PerformanceProfile"/>).
+/// Applied to every new connection, so a weak computer gets a small page cache and no memory mapping,
+/// a strong one gets a large cache.
+/// </summary>
+public static class SqliteTuning
+{
+    private static volatile string _pragmas = Build(PerformanceProfile.For(PerformanceTier.Normal));
+
+    internal static string Pragmas => _pragmas;
+
+    public static void Configure(PerformanceProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        _pragmas = Build(profile);
+    }
+
+    public static string Build(PerformanceProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 10000; PRAGMA synchronous = FULL; PRAGMA cache_size = -{profile.SqliteCacheKiB}; PRAGMA mmap_size = {profile.SqliteMmapBytes}; PRAGMA temp_store = {(profile.SqliteTempInMemory ? 2 : 0)};");
+    }
+}
+
+/// <summary>Per-connection SQLite settings: foreign keys, busy timeout, full durability and the tuning above.</summary>
 internal sealed class SqlitePragmaInterceptor : DbConnectionInterceptor
 {
-    private const string Pragmas = "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 10000; PRAGMA synchronous = FULL;";
-
     public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = Pragmas;
+        command.CommandText = SqliteTuning.Pragmas;
         command.ExecuteNonQuery();
         base.ConnectionOpened(connection, eventData);
     }
@@ -25,7 +51,7 @@ internal sealed class SqlitePragmaInterceptor : DbConnectionInterceptor
         CancellationToken cancellationToken = default)
     {
         await using var command = connection.CreateCommand();
-        command.CommandText = Pragmas;
+        command.CommandText = SqliteTuning.Pragmas;
         await command.ExecuteNonQueryAsync(cancellationToken);
         await base.ConnectionOpenedAsync(connection, eventData, cancellationToken);
     }
@@ -64,8 +90,9 @@ public static class AccountingDatabase
 
 /// <summary>
 /// Creates or upgrades the database and installs the integrity guards.
-/// While the project has no EF migrations the schema is created from the model; as soon as the first
-/// migration exists (scripts/add-migration.ps1) <c>Migrate()</c> is used instead.
+/// While the project has no EF migrations the schema is created from the model; tables added later are created by
+/// <c>schema-additions.sql</c> (idempotent) so databases of earlier versions keep working with their data.
+/// As soon as the first migration exists (scripts/add-migration.ps1) <c>Migrate()</c> is used instead.
 /// </summary>
 public static class AccountingDatabaseInitializer
 {
@@ -82,15 +109,16 @@ public static class AccountingDatabaseInitializer
             await db.Database.EnsureCreatedAsync(cancellationToken);
         }
 
+        await ExecuteScriptAsync(db, LoadResource("schema-additions.sql"), cancellationToken);
         await ExecuteScriptAsync(db, "PRAGMA journal_mode = WAL;", cancellationToken);
-        await ExecuteScriptAsync(db, LoadGuardScript(), cancellationToken);
+        await ExecuteScriptAsync(db, LoadResource("sqlite-guards.sql"), cancellationToken);
     }
 
-    private static string LoadGuardScript()
+    private static string LoadResource(string name)
     {
         var assembly = typeof(AccountingDatabaseInitializer).Assembly;
-        using var stream = assembly.GetManifestResourceStream("sqlite-guards.sql")
-            ?? throw new InvalidOperationException("The embedded resource 'sqlite-guards.sql' was not found.");
+        using var stream = assembly.GetManifestResourceStream(name)
+            ?? throw new InvalidOperationException("The embedded resource '" + name + "' was not found.");
         using var reader = new StreamReader(stream, Encoding.UTF8);
         return reader.ReadToEnd();
     }

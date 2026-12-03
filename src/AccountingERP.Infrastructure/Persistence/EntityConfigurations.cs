@@ -1,4 +1,5 @@
 using AccountingERP.Domain.Accounts;
+using AccountingERP.Domain.Companies;
 using AccountingERP.Domain.FiscalYears;
 using AccountingERP.Domain.Journals;
 using AccountingERP.Domain.Numbering;
@@ -195,5 +196,18 @@ public sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntr
         builder.Property(entry => entry.NewValue).HasMaxLength(4000);
         builder.HasIndex(entry => new { entry.EntityType, entry.EntityId });
         builder.HasIndex(entry => entry.At);
+    }
+}
+
+public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
+{
+    public void Configure(EntityTypeBuilder<Company> builder)
+    {
+        builder.ToTable("Companies");
+        builder.HasKey(company => company.Id);
+        builder.Property(company => company.Id).ValueGeneratedNever();
+        builder.Property(company => company.Name).HasMaxLength(200).IsRequired();
+        builder.Property(company => company.CreatedAt).HasConversion(Converters.UtcTicks);
+        builder.Property(company => company.Version).IsConcurrencyToken();
     }
 }

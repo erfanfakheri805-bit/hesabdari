@@ -162,6 +162,57 @@ public sealed class JournalService
         }, cancellationToken);
     }
 
+    /// <summary>
+    /// Creates the entry and posts it in a single transaction: if posting fails nothing is left behind.
+    /// The draft is saved first so the database guards see a real Draft to Posted transition.
+    /// </summary>
+    public Task<(Guid Id, long Number)> CreatePostedAsync(CreateJournalCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return _unitOfWork.ExecuteAsync(async ct =>
+        {
+            var fiscalYear = await RequireFiscalYearForDateAsync(command.CompanyId, command.Date, ct);
+            fiscalYear.EnsurePostingAllowed(command.Date);
+
+            var entry = JournalEntry.CreateDraft(
+                command.CompanyId,
+                fiscalYear.Id,
+                command.Date,
+                command.Type,
+                command.Description,
+                command.Reference,
+                command.User,
+                _clock.UtcNow,
+                command.AmountDecimals);
+            entry.AddLines(command.Lines);
+            entry.EnsureCanPost();
+            await EnsureLineTargetsAsync(entry, ct);
+
+            await _journals.AddAsync(entry, ct);
+            await _unitOfWork.FlushAsync(ct);
+            await AuditAsync(command.User, "journal.create", entry, null, ct);
+
+            var before = Describe(entry);
+            var number = await _numbers.NextAsync(entry.CompanyId, entry.FiscalYearId, SequenceKey, ct);
+            entry.Post(number, command.User, _clock.UtcNow);
+            await AuditAsync(command.User, "journal.post", entry, before, ct);
+            return (entry.Id, number);
+        }, cancellationToken);
+    }
+
+    /// <summary>One page of the fiscal year's entries, newest first. Only summaries are loaded (totals come from the database).</summary>
+    public Task<JournalPage> ListAsync(
+        Guid companyId,
+        Guid fiscalYearId,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default) =>
+        _journals.ListSummariesAsync(companyId, fiscalYearId, Math.Max(0, skip), Math.Clamp(take, 1, 5000), cancellationToken);
+
+    /// <summary>Loads one entry with its lines (for read-only display).</summary>
+    public Task<JournalEntry> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
+        RequireEntryAsync(id, cancellationToken);
+
     private async Task<JournalEntry> RequireEntryAsync(Guid id, CancellationToken cancellationToken) =>
         await _journals.GetAsync(id, cancellationToken)
             ?? throw new DomainException(ErrorCodes.JournalNotFound, "Journal entry not found.");

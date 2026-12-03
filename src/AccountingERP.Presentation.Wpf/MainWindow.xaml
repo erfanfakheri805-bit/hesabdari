@@ -1,17 +1,15 @@
 <Window x:Class="AccountingERP.Presentation.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource AppWindow}"
         Title="{Binding WindowTitle}"
-        Width="1100" Height="700" MinWidth="820" MinHeight="520"
-        FlowDirection="RightToLeft"
-        FontFamily="Vazirmatn, Segoe UI, Tahoma"
-        FontSize="14"
-        Background="{StaticResource PageBrush}"
-        WindowStartupLocation="CenterScreen"
-        UseLayoutRounding="True">
+        Width="1280" Height="760" MinWidth="960" MinHeight="580"
+        WindowStartupLocation="CenterScreen">
     <DockPanel>
         <Menu DockPanel.Dock="Top">
             <MenuItem Header="_فایل">
+                <MenuItem Header="تنظیمات..." Command="{Binding OpenSettingsCommand}" />
+                <Separator />
                 <MenuItem Header="خروج" InputGestureText="Alt+F4" Click="OnExitClick" />
             </MenuItem>
             <MenuItem Header="_راهنما">
@@ -23,71 +21,59 @@
             <StatusBarItem>
                 <TextBlock Text="{Binding StatusText}" />
             </StatusBarItem>
+            <StatusBarItem>
+                <TextBlock Text="{Binding PerformanceText}" Foreground="{StaticResource MutedBrush}" />
+            </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Left">
                 <TextBlock Text="{Binding VersionText}" FlowDirection="LeftToRight" />
             </StatusBarItem>
         </StatusBar>
 
-        <Grid Margin="40,32">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Row="0">
-                <TextBlock Text="نرم&#x200C;افزار حسابداری"
-                           FontSize="30" FontWeight="SemiBold"
-                           Foreground="{StaticResource InkBrush}" />
-                <TextBlock Text="هستهٔ حسابداری دوطرفه، سال مالی و دفتر ثبت وقایع"
-                           Margin="0,6,0,0"
-                           Foreground="{StaticResource MutedBrush}" />
-            </StackPanel>
-
-            <Border Grid.Row="1" Margin="0,28,0,0" Padding="24,16"
+            <Border Grid.Column="0" Width="230"
                     Background="{StaticResource SurfaceBrush}"
                     BorderBrush="{StaticResource LineBrush}"
-                    BorderThickness="1" CornerRadius="8">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="نسخهٔ برنامه" />
-                    <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource FieldValue}"
-                             Text="{Binding VersionText, Mode=OneWay}" />
-
-                    <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="پوشهٔ داده&#x200C;ها" />
-                    <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource FieldValue}"
-                             Text="{Binding DataFolder, Mode=OneWay}" />
-
-                    <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="فایل پایگاه داده" />
-                    <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource FieldValue}"
-                             Text="{Binding DatabaseFile, Mode=OneWay}" />
-
-                    <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="وضعیت پایگاه داده" />
-                    <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,6"
-                               VerticalAlignment="Center" FontWeight="SemiBold"
-                               Foreground="{StaticResource AccentBrush}"
-                               Text="{Binding DatabaseStatus}" />
-
-                    <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="پوشهٔ گزارش خطا" />
-                    <TextBox Grid.Row="4" Grid.Column="1" Style="{StaticResource FieldValue}"
-                             Text="{Binding LogFolder, Mode=OneWay}" />
-                </Grid>
+                    BorderThickness="1,0,0,0"
+                    Visibility="{Binding IsNavigationVisible, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="16,18,16,10">
+                        <TextBlock Text="{Binding CompanyName}" FontSize="17" FontWeight="SemiBold"
+                                   Foreground="{StaticResource InkBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding FiscalYearText}" Style="{StaticResource MutedText}" Margin="0,6,0,0" FontSize="12" />
+                    </StackPanel>
+                    <ListBox ItemsSource="{Binding NavItems}"
+                             SelectedItem="{Binding SelectedNav, Mode=TwoWay}"
+                             BorderThickness="0" Background="Transparent">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Title}" Padding="10,9" FontSize="15" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
             </Border>
 
-            <TextBlock Grid.Row="2" Margin="0,24,0,0" TextWrapping="Wrap"
-                       Foreground="{StaticResource MutedBrush}"
-                       Text="این نسخه فقط هستهٔ حسابداری و پایگاه داده را دارد. فرم&#x200C;های ثبت سند، حساب&#x200C;ها و گزارش&#x200C;ها در فازهای بعدی اضافه می&#x200C;شوند." />
+            <Grid Grid.Column="1" Margin="24,18,24,14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0" Background="#FDECEA" BorderBrush="#F5C2BE" BorderThickness="1" CornerRadius="6"
+                        Padding="12,8" Margin="0,0,0,12"
+                        Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{Binding ErrorMessage}" Foreground="#8C1D18" TextWrapping="Wrap" />
+                </Border>
+                <ContentControl Grid.Row="1" Content="{Binding CurrentView}" IsTabStop="False" />
+                <TextBlock Grid.Row="1" Text="در حال آماده&#x200C;سازی..." FontSize="18"
+                           Foreground="{StaticResource MutedBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
         </Grid>
     </DockPanel>
 </Window>

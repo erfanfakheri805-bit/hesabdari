@@ -1,11 +1,32 @@
 using AccountingERP.Application.Abstractions;
+using System.Runtime.CompilerServices;
 using AccountingERP.Domain.Accounts;
+using AccountingERP.Domain.Companies;
 using AccountingERP.Domain.FiscalYears;
 using AccountingERP.Domain.Journals;
 using AccountingERP.Domain.Numbering;
 using Microsoft.EntityFrameworkCore;
 
 namespace AccountingERP.Infrastructure.Persistence;
+
+internal sealed class EfCompanyRepository : ICompanyRepository
+{
+    private readonly AccountingDbContext _db;
+
+    public EfCompanyRepository(AccountingDbContext db) => _db = db;
+
+    public Task<Company?> GetFirstAsync(CancellationToken cancellationToken = default) =>
+        _db.Companies.AsNoTracking().OrderBy(company => company.CreatedAt).FirstOrDefaultAsync(cancellationToken);
+
+    public Task<bool> AnyAsync(CancellationToken cancellationToken = default) =>
+        _db.Companies.AnyAsync(cancellationToken);
+
+    public Task AddAsync(Company company, CancellationToken cancellationToken = default)
+    {
+        _db.Companies.Add(company);
+        return Task.CompletedTask;
+    }
+}
 
 internal sealed class EfAccountRepository : IAccountRepository
 {
@@ -62,6 +83,13 @@ internal sealed class EfDetailAccountRepository : IDetailAccountRepository
     public Task<bool> CodeExistsAsync(Guid companyId, string code, CancellationToken cancellationToken = default) =>
         _db.DetailAccounts.AnyAsync(detail => detail.CompanyId == companyId && detail.Code == code, cancellationToken);
 
+    public async Task<IReadOnlyList<DetailAccount>> ListAsync(Guid companyId, CancellationToken cancellationToken = default) =>
+        await _db.DetailAccounts
+            .AsNoTracking()
+            .Where(detail => detail.CompanyId == companyId)
+            .OrderBy(detail => detail.Code)
+            .ToListAsync(cancellationToken);
+
     public Task AddAsync(DetailAccount detail, CancellationToken cancellationToken = default)
     {
         _db.DetailAccounts.Add(detail);
@@ -86,6 +114,14 @@ internal sealed class EfFiscalYearRepository : IFiscalYearRepository
             .FirstOrDefaultAsync(
                 year => year.CompanyId == companyId && year.StartDate <= date && year.EndDate >= date,
                 cancellationToken);
+
+    public async Task<IReadOnlyList<FiscalYear>> ListByCompanyAsync(Guid companyId, CancellationToken cancellationToken = default) =>
+        await _db.FiscalYears
+            .AsNoTracking()
+            .Include(year => year.Periods)
+            .Where(year => year.CompanyId == companyId)
+            .OrderBy(year => year.StartDate)
+            .ToListAsync(cancellationToken);
 
     public Task<bool> OverlapsAsync(Guid companyId, DateOnly start, DateOnly end, CancellationToken cancellationToken = default) =>
         _db.FiscalYears.AnyAsync(
@@ -114,6 +150,91 @@ internal sealed class EfJournalRepository : IJournalRepository
     {
         _db.JournalEntries.Add(entry);
         return Task.CompletedTask;
+    }
+
+    public async Task<JournalPage> ListSummariesAsync(
+        Guid companyId,
+        Guid fiscalYearId,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _db.JournalEntries
+            .AsNoTracking()
+            .Where(entry => entry.CompanyId == companyId && entry.FiscalYearId == fiscalYearId);
+        var total = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderByDescending(entry => entry.Date)
+            .ThenByDescending(entry => entry.CreatedAt)
+            .Skip(skip)
+            .Take(take)
+            .Select(entry => new JournalSummary(
+                entry.Id,
+                entry.Number,
+                entry.Date,
+                entry.Type,
+                entry.Description,
+                entry.Reference,
+                entry.State,
+                entry.Lines.Sum(line => line.DebitMinor),
+                entry.Lines.Sum(line => line.CreditMinor),
+                entry.Lines.Count(),
+                entry.ReversalOfId,
+                entry.ReversedById))
+            .ToListAsync(cancellationToken);
+        return new JournalPage(items, total);
+    }
+
+    public async IAsyncEnumerable<LedgerLine> StreamLedgerLines(
+        Guid companyId,
+        Guid fiscalYearId,
+        Guid accountId,
+        Guid? detailAccountId,
+        DateOnly? to,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        var query = _db.JournalLines
+            .AsNoTracking()
+            .Join(_db.JournalEntries, line => line.JournalEntryId, entry => entry.Id, (line, entry) => new { Line = line, Entry = entry })
+            .Where(x => x.Entry.CompanyId == companyId
+                && x.Entry.FiscalYearId == fiscalYearId
+                && x.Line.AccountId == accountId
+                && (x.Entry.State == DocumentState.Posted
+                    || x.Entry.State == DocumentState.Reversed
+                    || x.Entry.State == DocumentState.Locked));
+
+        if (detailAccountId.HasValue)
+        {
+            var detail = detailAccountId.Value;
+            query = query.Where(x => x.Line.DetailAccountId == detail);
+        }
+
+        if (to.HasValue)
+        {
+            var toDate = to.Value;
+            query = query.Where(x => x.Entry.Date <= toDate);
+        }
+
+        var rows = query
+            .OrderBy(x => x.Entry.Date)
+            .ThenBy(x => x.Entry.Number)
+            .ThenBy(x => x.Line.LineNumber)
+            .Select(x => new LedgerLine(
+                x.Entry.Id,
+                x.Entry.Number,
+                x.Entry.Date,
+                x.Entry.Description,
+                x.Line.LineNumber,
+                x.Line.Description,
+                x.Line.DetailAccountId,
+                x.Line.DebitMinor,
+                x.Line.CreditMinor))
+            .AsAsyncEnumerable();
+
+        await foreach (var row in rows.WithCancellation(cancellationToken))
+        {
+            yield return row;
+        }
     }
 
     public async Task<IReadOnlyList<LedgerTotal>> GetLedgerTotalsAsync(

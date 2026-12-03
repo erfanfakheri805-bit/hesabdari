@@ -49,6 +49,24 @@ public static class ErrorCodes
     public const string DetailInactive = "detail.inactive";
     public const string DetailCodeDuplicate = "detail.code_duplicate";
 
+    // Company and setup
+    public const string CompanyNameInvalid = "company.name_invalid";
+    public const string CompanyAlreadyExists = "company.already_exists";
+    public const string SetupYearInvalid = "setup.year_invalid";
+
+    // Data-entry forms, vouchers and reports
+    public const string JournalFormDateInvalid = "journal.form.date_invalid";
+    public const string JournalFormAmountInvalid = "journal.form.amount_invalid";
+    public const string JournalFormNoLines = "journal.form.no_lines";
+    public const string VoucherAmountInvalid = "voucher.amount_invalid";
+    public const string ReportAccountRequired = "report.account_required";
+    public const string ReportDateInvalid = "report.date_invalid";
+
+    // Backup and restore
+    public const string BackupFailed = "backup.failed";
+    public const string BackupInvalid = "backup.invalid";
+    public const string RestoreFailed = "restore.failed";
+
     // Common
     public const string ConcurrencyConflict = "common.concurrency_conflict";
     public const string OperationCancelled = "common.cancelled";

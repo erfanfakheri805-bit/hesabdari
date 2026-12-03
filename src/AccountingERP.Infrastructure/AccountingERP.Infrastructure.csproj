@@ -18,5 +18,6 @@
   <ItemGroup>
     <!-- Single source of truth for the database guards; also documented under /database. -->
     <EmbeddedResource Include="..\..\database\sqlite-guards.sql" LogicalName="sqlite-guards.sql" />
+    <EmbeddedResource Include="..\..\database\schema-additions.sql" LogicalName="schema-additions.sql" />
   </ItemGroup>
 </Project>

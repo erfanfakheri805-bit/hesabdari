@@ -1,36 +1,47 @@
-# Project status — v0.1.0 (pre-release)
+# Project status — v0.2.0 (first usable build; the new code is not yet compiled)
 
-Updated after the first GitHub Actions run (fix 1)
+Updated 2026-12-03, after the green GitHub Actions run of v0.1.0 + fix 1 and the work that followed.
 
 ## In short
 
-This repository holds the **foundation** of a Persian accounting application: a double-entry core, a SQLite database that refuses to
-corrupt posted data, Persian messages and Jalali dates, 229 automated test cases, a CI workflow and a minimal right-to-left Windows shell.
-It is **not a usable accounting product yet**: there are no data-entry screens, no reports other than a trial balance service, no users,
-no backup, no installer. Nothing below is claimed to work unless the "How it was verified" table says it was run.
+This repository holds a first **usable** Persian accounting application for basic bookkeeping on Windows: company setup, chart of accounts,
+detail accounts, journal entries (draft, post, reverse, cancel), quick receipts and payments, account ledger, trial balance, income statement,
+balance sheet, CSV export, backup and restore, settings, and a performance profile that adapts to the computer.
+It does **not** have invoices, inventory, cheques, installments, payroll, tax, users and permissions, printing or an installer.
+
+**Read this before trusting anything:** the foundation (v0.1.0 + fix 1) built green in CI and its tests passed. Everything added after
+that — the whole WPF screen layer, company setup, reports, backup, performance tuning, the rial/toman handling of typed amounts —
+has been checked only by static checks and Python ports. **No .NET compiler has seen it and no test has run on it.**
+Expect the first CI run of this version to show compile errors or failing tests.
 
 ## How it was verified — read this first
 
-The code was written in an environment with **no .NET SDK and no network access**.
+The code was written in an environment with **no .NET SDK and no network access for builds**.
 
 | Item | State |
 |---|---|
-| All C#, XAML and project files compile | **First CI compile done:** Shared, Domain, Application, Infrastructure, UnitTests and IntegrationTests compiled. The WPF project failed with 10 × CS0103 (`Path`, `File`, `Directory` not found): WPF projects do not get `System.IO` as an implicit using. Fixed with `using System.IO;`; the fix itself has not been compiled yet. |
-| 229 test cases (140 `[Fact]` + 14 `[Theory]` with 89 data rows) | **Compiled, not yet executed:** the first build stopped before the test step. |
-| EF Core mapping (tables, keys, conversions, indexes) | **Compiled, not yet executed.** The integration tests exercise it in CI. |
-| Python steps on the GitHub Windows runner | **Passed:** the SQLite guard check (38 checks) and the static checks. |
-| SQLite guard triggers (`database/sqlite-guards.sql`) | **Executed** with Python's `sqlite3` (SQLite 3.45.1) against a schema shaped like the EF model: 38 checks pass, including idempotence. |
-| Money allocation algorithm | **Executed** as a Python port: the unit-test examples plus 20,000 random cases (exact sum, within one unit of the exact share, deterministic). |
-| Jalali dates used in tests | The expected values (Nowruz 1399–1406, leap years, fiscal-year boundaries, 3 Azar 1405 = 2026-11-24) were cross-checked with an independent Python implementation. The C# code itself uses .NET's `PersianCalendar`, which was **not run**. |
-| Static checks (`scripts/static-checks.py`) | **Pass**: balanced brackets in 57 files, 665 `Type.Member` references resolve, every error code has one Persian message and all placeholders are supplied, no Arabic letter variants, no `TODO`, no `float`/`double` in production code, XAML handlers/bindings/resources exist, `InlineData` arity matches. The checker was itself tested by planting six typical mistakes (all caught). It is a safety net, **not** a compiler. |
+| All C#, XAML and project files compile | **Known for v0.1.0 + fix 1 only:** CI built all seven projects, including the WPF project (the first run failed on a missing `System.IO`; fix 1 turned it green). **Everything written since — about 4,275 additional lines of production C# and all 17 XAML files — has never been compiled.** |
+| 335 test cases (207 `[Fact]` + 23 `[Theory]` with 128 data rows) | **229 ran and passed in the green CI run** (the v0.1.0 suite, by my count, on the v0.1.0 code). **The others are new in this version and have never run, and the older ones now run against changed code.** |
+| EF Core mapping (tables, keys, conversions, indexes) | **Compiled and exercised by the integration tests in the green CI run (v0.1.0 model).** The `Companies` table was added afterwards (`database/schema-additions.sql`) and has never run through EF on real SQLite. |
+| Python steps on the GitHub Windows runner | **Passed on the first run:** the SQLite guard check and the static checks. |
+| SQLite guard triggers (`database/sqlite-guards.sql`, 11 triggers) | **Executed** with Python's `sqlite3` (SQLite 3.45.1) against a schema shaped like the EF model: 38 checks pass, including idempotence. |
+| Money allocation algorithm | **Executed** as a Python port: unit-test examples plus 20,000 random cases (exact sum, within one unit of the exact share, deterministic). |
+| Jalali dates used in tests | Expected values (Nowruz 1399–1406, leap years, fiscal-year boundaries, 3 Azar 1405 = 2026-11-24) were cross-checked with an independent Python implementation. The C# code uses .NET's `PersianCalendar`, which was **not run**. |
+| Static checks (`scripts/static-checks.py`) | **Pass:** balanced brackets in 103 C# files, 1057 `Type.Member` references resolve, all 52 error codes have one Persian message with every placeholder supplied, no Arabic letter variants in 144 text files, no `TODO`, no `float`/`double` in production code, XAML code-behind/handlers/resources/bindings/dialogs line up in 17 files, `InlineData` arity matches, WPF files import `System.IO` where they use it. The checker was mutation-tested (planted mistakes were caught). It is a safety net, **not** a compiler. |
+| The screens | **Never opened.** The user ran the green v0.1.0 package only: it started and showed an empty shell. The quoted button and column names of `USER-MANUAL-FA.md` were checked by script against the XAML and view-model strings. |
+| Performance tiers | The tier thresholds and the adaptive page size are covered by unit tests (written, not run). **Nothing was measured on a weak computer.** |
+| Windows support | Taken from Microsoft's .NET 10 supported-OS list (page updated 2026-04-06): Windows 11, and Windows 10 only in some enterprise/IoT editions; Windows 7 and 8 are not listed; out-of-support OS versions are not tested by .NET. |
 
-Size: 3,754 lines of production C#, 2,847 lines of tests.
+Size: 8,029 lines of production C# in 81 files, 842 lines of XAML, 4,290 lines of tests.
 
 ## What to do first
 
-1. Upload the files of the latest fix to the repository and let **Actions → build** run again.
-2. If a step is red, send the log of the **first** failing step. The test step has not run yet, so the next likely findings are test failures (a Jalali-date expectation, an EF mapping detail, a database guard).
-3. When green: set `TreatWarningsAsErrors` to `true`, create the first migration (`scripts/add-migration.ps1`), bump the Microsoft packages to the latest 10.0.x patch.
+1. Upload the files of this version (the changed-files ZIP) to the repository and let **Actions → build** run.
+2. If a step is red, send the log of the **first** failing step. Most likely: compile errors in the WPF project, then test failures
+   (a Jalali-date expectation, an EF mapping detail, a database guard, a view-model detail).
+3. When it is green, download the zip artifact, run `AccountingERP.exe` on a real Windows PC and walk through `USER-MANUAL-FA.md`.
+   Report what looks wrong, with screenshots if possible.
+4. Only then: set `TreatWarningsAsErrors` to `true`, create the first migration (`scripts/add-migration.ps1`), bump the Microsoft packages to the latest 10.0.x patch.
 
 ## Known restore warnings (warnings, not errors)
 
@@ -43,62 +54,66 @@ NuGet audit reports these during restore; they do not stop the build:
 
 ## Phases of the build order
 
+"Written" means the code exists and passed the static checks but was never compiled or run.
+
 | # | Phase | State | Notes |
 |---|---|---|---|
 | 1 | Architecture | Done | layered solution, central packages, CI, docs |
-| 2 | Database | Partial | SQLite via the EF model + guards + WAL; **no migrations yet**, no PostgreSQL/SQL Server provider |
-| 3 | Accounting core | Done for the journal engine | pending: automatic-accounting mappings, ledger/subsidiary reports, cost-center/project/branch master data |
-| 4 | Company + fiscal year | Partial | fiscal year done; company, opening/closing entries and carry-forward not started |
-| 5 | Accounts + parties | Partial | chart + detail accounts done; account templates and parties not started |
+| 2 | Database | Partial | SQLite via the EF model + guards + WAL + per-tier tuning; `Companies` added by `schema-additions.sql`; **no migrations yet**; no PostgreSQL/SQL Server provider |
+| 3 | Accounting core | Done for the journal engine | pending: automatic-accounting mappings, cost-center/project/branch master data |
+| 4 | Company + fiscal year | Partial (written) | company setup (company + open year + standard chart) and fiscal year; opening/closing entries, closing the year from the screens and carry-forward not started |
+| 5 | Accounts + parties | Partial (written) | chart and detail accounts with screens, standard chart template; parties as records not started (detail accounts stand in for customers and suppliers) |
 | 6 | Products + inventory | Not started | |
 | 7 | Purchases | Not started | |
 | 8 | Sales | Not started | |
-| 9 | Treasury | Not started | |
+| 9 | Treasury | Partial (written) | quick receipt and payment vouchers; bank accounts, reconciliation and transfers not started |
 | 10 | Cheques | Not started | |
 | 11 | Installments | Not started | the exact allocation helper is ready |
-| 12 | Reports | Partial | trial balance and balances only |
-| 13 | Security + permissions | Not started | an append-only audit trail exists |
-| 14 | Backup + restore | Not started | |
+| 12 | Reports | Partial (written) | ledger with running balance, trial balance, income statement, balance sheet, CSV export; no printing or PDF, no aging, no comparative periods |
+| 13 | Security + permissions | Not started | an append-only audit trail exists; no users or passwords |
+| 14 | Backup + restore | Written | online backup API, integrity verification, staged restore at next start, automatic daily backup |
 | 15 | Tax | Not started | |
 | 16 | Payroll | Not started | |
 | 17 | Fixed assets | Not started | |
 | 18 | Manufacturing | Not started | |
 | 19 | CRM | Not started | |
-| 20 | Help + tutorials | Not started | |
+| 20 | Help + tutorials | Partial | Persian user manual written; no in-app help |
 | 21 | AI assistant | Not started | |
 | 22 | Cloud architecture | Not started | ports separate the use cases from SQLite, which is the groundwork |
-| 23 | Installer | Not started | CI produces a self-contained zip with a checksum |
-| 24 | GitHub Actions | Done, never run | |
-| 25 | Testing | Partial | 229 cases written, never run; no crash/migration/backup tests yet |
+| 23 | Installer | Not started | CI produces a self-contained ReadyToRun zip with a checksum and a Persian start-here note |
+| 24 | GitHub Actions | Green for v0.1.0 + fix 1 | the first run failed at the WPF compile (fixed); this version has not run |
+| 25 | Testing | Partial | 229 cases passed in CI (v0.1.0); the rest of the 335 are new and have never run; no UI tests, no crash tests |
 | 26 | Final QA | Not started | |
 | 27 | Release | Not started | the release quality gate cannot be signed off |
 
 ## What exists, by area
 
-* **Journal entries**: balance rule, one side per line, precision, foreign-currency consistency, state machine, approve/post/cancel/reverse, dimensions, detail accounts, optimistic version.
-* **Chart of accounts**: group → general → subsidiary, floating detail accounts, nature and normal balance, contra accounts, code/title normalization, (de)activation.
-* **Fiscal years**: any first-of-month start, 12 Jalali periods, open/close/reopen/lock, period locks, overlap check.
+* **Journal entries**: balance rule, one side per line, precision, foreign-currency consistency, state machine, approve/post/cancel/reverse, dimensions, detail accounts, optimistic version; form parsing with Persian digits; quick receipt and payment vouchers.
+* **Chart of accounts**: group → general → subsidiary, floating detail accounts, nature and normal balance, contra accounts, code/title normalization, (de)activation, standard small-business template.
+* **Company and fiscal years**: company setup, any first-of-month start, 12 Jalali periods, open/close/reopen/lock, period locks, overlap check.
 * **Numbering**: gap-free per fiscal year, consumed inside the posting transaction.
-* **Reports**: trial balance with roll-up, balance of an account or detail account, date filters — all from one ledger-totals query.
-* **Persian**: error catalog (40 codes), enum labels, Jalali dates, digit and letter normalization, amount parsing and display (rial/toman/any unit).
-* **Database**: guards, CHECK constraints, unique indexes, foreign keys, WAL, append-only audit trail.
-* **App**: RTL status window, per-monitor DPI manifest, data folder separate from the program, structured JSON-lines log, Persian crash message.
+* **Reports**: ledger (running balance, paged, streamed for export), trial balance, income statement, balance sheet — all from the posted ledger; CSV with a UTF-8 BOM and formula neutralization.
+* **Persian**: error catalog (52 codes), enum labels, Jalali dates, digit and letter normalization, amount parsing and display in rial or toman.
+* **Database**: guards, CHECK constraints, unique indexes, foreign keys, WAL, append-only audit trail, per-tier cache/mmap/temp-store tuning, online backup and verified restore.
+* **App**: right-to-left shell, setup screen, 14 further views and dialogs, per-monitor DPI manifest, data folder separate from the program, one instance per data folder, window shown before database work, hardware probe (memory and cores → Low/Normal/High), software rendering without a GPU, structured JSON-lines log, Persian crash message.
 
 ## Known limitations and decisions
 
+* **Windows 7, 8 and 32-bit Windows are not supported** (.NET 10, and CI publishes `win-x64` only). A `win-x86` package is possible; it has not been built.
 * The in-process write gate serializes writers inside one process only; a server needs row-level control.
-* No company aggregate yet: `CompanyId` is a plain id.
-* No authentication or permissions: the user name is a parameter.
+* No authentication or permissions: the user name is the Windows user name. One company per data folder.
+* A draft cannot be edited yet (cancel it and enter it again). The fiscal year cannot be closed from the screens yet.
+* Typed amounts are read in the unit the screens show (rial or toman) and always stored in rials; CSV files follow the same unit and say so in the column titles.
+* No printing, no PDF export.
 * Dates use .NET's `PersianCalendar`; if it ever disagrees with the official calendar, swap the implementation behind `JalaliDate`.
 * `TreatWarningsAsErrors` is off until the first green build.
-* The folders `installer/` and `assets/` do not exist yet because there is nothing to put in them (Git does not track empty folders).
-* Persian user documentation (`USER-MANUAL-FA.md`) is not written: there is nothing to describe yet. `README.md` is Persian; technical documents are English.
-* The NAVID 3 screenshots mentioned in the specification did not arrive (only the text, sent twice). They are needed for the data-entry screens.
-* Researched so far: the .NET support lifecycle (.NET 10 LTS is the supported LTS; .NET 8 and 9 ended support in November 2026) and the rial redenomination (display unit kept configurable).
+* The `installer/` folder does not exist yet because there is nothing to put in it (Git does not track empty folders).
+* The NAVID 3 screenshots mentioned in the specification never arrived (only the text). The screens were designed from the text, so the layout may differ from what the user expects.
+* Researched so far: the .NET support lifecycle (.NET 10 LTS; .NET 8 and 9 ended support in November 2026), the .NET 10 supported-OS list, and the rial redenomination (display unit kept configurable).
   Not yet researched: e-invoicing, VAT, payroll and insurance rules (their phases have not started; they must be configurable and versioned).
 
 ## Suggested next steps
 
-1. Get CI green (compile fixes, if any).
-2. Company + accounting templates + chart-of-accounts and journal-entry screens with keyboard shortcuts (needs the screenshots), plus users, roles and the login screen.
-3. Backup and restore with verification, then parties, products, warehouses, purchases, sales, treasury, cheques and installments.
+1. Get CI green (compile fixes, if any), then check the screens by hand and fix what the first real use shows.
+2. Users, roles and the login screen; editing drafts; closing the fiscal year; printing.
+3. Parties, products, warehouses, purchases, sales, bank accounts, cheques and installments.

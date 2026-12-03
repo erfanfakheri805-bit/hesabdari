@@ -49,4 +49,31 @@ public static class AmountFormatter
 
         return withLabel ? text + " " + unit.Label : text;
     }
+
+    /// <summary>
+    /// Reads an amount that a person typed in the display unit and converts it to the base currency (rials),
+    /// the inverse of <see cref="Format"/>. Persian digits and separators are accepted; blank text, other text
+    /// and amounts too large for <see cref="decimal"/> are rejected.
+    /// </summary>
+    public static bool TryParse(string? text, CurrencyDisplayUnit unit, out decimal baseAmount)
+    {
+        ArgumentNullException.ThrowIfNull(unit);
+        baseAmount = 0m;
+        if (unit.RialsPerUnit <= 0m || !PersianText.TryParseAmount(text, out var typed))
+        {
+            return false;
+        }
+
+        try
+        {
+            baseAmount = typed * unit.RialsPerUnit;
+        }
+        catch (OverflowException)
+        {
+            baseAmount = 0m;
+            return false;
+        }
+
+        return true;
+    }
 }

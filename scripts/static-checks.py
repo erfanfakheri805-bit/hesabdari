@@ -209,20 +209,57 @@ for p in ROOT.rglob("*.csproj"):
         failures.append("inline package version in " + p.name)
 report(referenced <= central, "every PackageReference has a central version (%d packages)" % len(referenced), str(sorted(referenced - central)))
 
-# ---------------------------------------------------------------- 7. XAML
-xaml = (ROOT / "src/AccountingERP.Presentation.Wpf/MainWindow.xaml").read_text(encoding="utf-8")
-app_xaml = (ROOT / "src/AccountingERP.Presentation.Wpf/App.xaml").read_text(encoding="utf-8")
-code_behind = (ROOT / "src/AccountingERP.Presentation.Wpf/MainWindow.xaml.cs").read_text(encoding="utf-8")
-vm = (ROOT / "src/AccountingERP.Presentation.Wpf/MainViewModel.cs").read_text(encoding="utf-8")
-handlers = set(re.findall(r'Click="(\w+)"', xaml))
-report(all(re.search(r"void %s\(" % h, code_behind) for h in handlers), "all XAML click handlers exist in code-behind: %s" % sorted(handlers))
-keys = set(re.findall(r'x:Key="(\w+)"', app_xaml))
-used_keys = set(re.findall(r"StaticResource (\w+)", xaml + app_xaml))
-report(used_keys <= keys, "all StaticResource keys exist", str(sorted(used_keys - keys)))
-bound = set(re.findall(r"\{Binding (\w+)", xaml))
-vm_props = set(re.findall(r"string (\w+)[,)]", vm))
-report(bound <= vm_props, "all XAML bindings exist on MainViewModel: %s" % sorted(bound), str(sorted(bound - vm_props)))
-report("StartupUri" not in app_xaml, "App.xaml has no StartupUri (startup is code-driven)")
+# ---------------------------------------------------------------- 7. XAML (every file under the WPF project)
+wpf_dir = ROOT / "src" / "AccountingERP.Presentation.Wpf"
+xaml_files = sorted(p for p in wpf_dir.rglob("*.xaml") if "/obj/" not in p.as_posix())
+app_xaml_text = (wpf_dir / "App.xaml").read_text(encoding="utf-8")
+app_keys = set(re.findall(r'x:Key="(\w+)"', app_xaml_text))
+vm_sources = [p for p in cs_files if p.is_relative_to(wpf_dir) and ("/ViewModels/" in p.as_posix() or "/Mvvm/" in p.as_posix() or p.name == "MainViewModel.cs")]
+vm_idents = set()
+for p in vm_sources:
+    vm_idents |= set(re.findall(r"\b[A-Za-z_]\w*\b", stripped[p]))
+view_classes = set()
+problems = []
+for xaml in xaml_files:
+    text = xaml.read_text(encoding="utf-8")
+    rel = xaml.relative_to(ROOT).as_posix()
+    cls = re.search(r'x:Class="([\w.]+)"', text)
+    if cls:
+        short = cls.group(1).split(".")[-1]
+        view_classes.add(short)
+        code_path = xaml.parent / (xaml.name + ".cs")
+        if not code_path.exists():
+            problems.append("%s: missing code-behind %s" % (rel, code_path.name))
+        else:
+            code = code_path.read_text(encoding="utf-8")
+            if not re.search(r"partial class %s\b" % short, code):
+                problems.append("%s: code-behind has no 'partial class %s'" % (rel, short))
+            for handler in re.findall(r'(?:Click|Checked|Unchecked|SelectionChanged|Loaded)="(\w+)"', text):
+                if not re.search(r"void %s\(" % handler, code):
+                    problems.append("%s: handler %s is missing in code-behind" % (rel, handler))
+    local_keys = set(re.findall(r'x:Key="(\w+)"', text))
+    for key in re.findall(r"(?:StaticResource|DynamicResource)\s+(\w+)", text):
+        if key not in app_keys and key not in local_keys:
+            problems.append("%s: resource %s is not defined" % (rel, key))
+    for path in re.findall(r"\{Binding\s+(?:Path=)?([A-Za-z_][\w.]*)", text):
+        root_name = path[len("DataContext."):].split(".")[0] if path.startswith("DataContext.") else path.split(".")[0]
+        if root_name != "DataContext" and root_name not in vm_idents:
+            problems.append("%s: binding path '%s' matches no view model member" % (rel, path))
+used_views = set()
+for xaml in xaml_files:
+    used_views |= set(re.findall(r"<views:(\w+)", xaml.read_text(encoding="utf-8")))
+for name in sorted(used_views - view_classes):
+    problems.append("views:%s is used but no XAML declares it" % name)
+for name in re.findall(r"\{x:Type vm:(\w+)\}", app_xaml_text):
+    if not re.search(r"\bclass %s\b" % name, "\n".join(stripped[p] for p in vm_sources)):
+        problems.append("App.xaml: view model %s does not exist" % name)
+dialog_vms = sorted(set(re.findall(r"class (\w+) : DialogViewModelBase", "\n".join(stripped[p] for p in vm_sources))))
+dialog_service = (wpf_dir / "Services" / "DialogService.cs").read_text(encoding="utf-8")
+for name in dialog_vms:
+    if not re.search(r"\b%s\s*=>" % name, dialog_service):
+        problems.append("DialogService has no window for %s" % name)
+report(not problems, "XAML: code-behind, handlers, resources, bindings, view models and dialog windows all line up (%d XAML files)" % len(xaml_files), "\n".join(problems))
+report("StartupUri" not in app_xaml_text, "App.xaml has no StartupUri (startup is code-driven)")
 
 # ---------------------------------------------------------------- 7b. WPF implicit usings
 # The WPF SDK does NOT add System.IO, System.Threading or System.Net.Http as implicit usings

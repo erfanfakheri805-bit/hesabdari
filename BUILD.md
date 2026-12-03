@@ -39,6 +39,10 @@ but the WPF project can only be compiled (`EnableWindowsTargeting` is on), not r
 creates `artifacts/AccountingERP-Windows-x64.zip` and `artifacts/SHA256SUMS.txt`. The same steps run in `.github/workflows/build.yml`
 (restore, guard check, build, test, publish, package, upload). The workflow fails when any test fails.
 
+The package is published **ReadyToRun** (pre-compiled, so the application starts quickly on weak computers) without debug symbols and
+with `assets/START-HERE-FA.txt` copied next to the program. If the ReadyToRun step fails in CI, the workflow publishes once more without it
+and prints a warning. The target is Windows 11 and Windows 10, 64-bit; Windows 7/8 and 32-bit Windows are not supported.
+
 A single-file EXE is intentionally not produced (SQLite ships a native library; reliability wins over a single file).
 The Windows installer is not built yet (see STATUS.md).
 
@@ -57,12 +61,12 @@ Once a migration exists, start-up uses `Migrate()` automatically. Databases crea
 ## Versioning
 
 Semantic versioning `MAJOR.MINOR.PATCH`; the version lives in `Directory.Build.props` (`<Version>`) and is shown in the app.
-Tag releases as `v0.1.0`.
+Tag releases as `v0.2.0`.
 
 ## Warnings
 
-`TreatWarningsAsErrors` is `false` in `Directory.Build.props` because the code has not been compiled yet by the author.
-Turn it on after the first green CI run and fix whatever the compiler reports.
+`TreatWarningsAsErrors` is `false` in `Directory.Build.props` because most of the code has not been compiled by its author.
+Turn it on after the first green CI run of the current version and fix whatever the compiler reports.
 
 ## Troubleshooting
 

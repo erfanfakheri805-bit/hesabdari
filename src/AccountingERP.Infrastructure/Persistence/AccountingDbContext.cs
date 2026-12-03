@@ -1,4 +1,5 @@
 using AccountingERP.Domain.Accounts;
+using AccountingERP.Domain.Companies;
 using AccountingERP.Domain.FiscalYears;
 using AccountingERP.Domain.Journals;
 using AccountingERP.Domain.Numbering;
@@ -32,6 +33,8 @@ public sealed class AccountingDbContext : DbContext
         : base(options)
     {
     }
+
+    public DbSet<Company> Companies => Set<Company>();
 
     public DbSet<Account> Accounts => Set<Account>();
 

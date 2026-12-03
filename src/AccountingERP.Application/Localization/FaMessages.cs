@@ -65,6 +65,24 @@ public static class FaMessages
         [ErrorCodes.DetailInactive] = "حساب تفصیلی «{detail}» غیرفعال است.",
         [ErrorCodes.DetailCodeDuplicate] = "کد تفصیلی «{code}» تکراری است.",
 
+        // Company and setup
+        [ErrorCodes.CompanyNameInvalid] = "نام شرکت الزامی است و نباید بیش از ۲۰۰ نویسه باشد.",
+        [ErrorCodes.CompanyAlreadyExists] = "در این پایگاه داده قبلاً یک شرکت ثبت شده است.",
+        [ErrorCodes.SetupYearInvalid] = "سال مالی باید عددی بین {min} و {max} باشد.",
+
+        // Data-entry forms, vouchers and reports
+        [ErrorCodes.JournalFormDateInvalid] = "تاریخ سند معتبر نیست؛ آن را به شکل ۱۴۰۵/۰۹/۰۵ وارد کنید.",
+        [ErrorCodes.JournalFormAmountInvalid] = "مبلغ ردیف {line} معتبر نیست؛ فقط عدد وارد کنید.",
+        [ErrorCodes.JournalFormNoLines] = "هیچ ردیفی وارد نشده است؛ دست\u200Cکم دو ردیف لازم است.",
+        [ErrorCodes.VoucherAmountInvalid] = "مبلغ باید عددی بزرگ\u200Cتر از صفر باشد.",
+        [ErrorCodes.ReportAccountRequired] = "برای این گزارش باید یک حساب انتخاب کنید.",
+        [ErrorCodes.ReportDateInvalid] = "تاریخ گزارش معتبر نیست؛ آن را به شکل ۱۴۰۵/۰۹/۰۵ وارد کنید.",
+
+        // Backup and restore
+        [ErrorCodes.BackupFailed] = "پشتیبان\u200Cگیری انجام نشد؛ فایل پشتیبان ساخته شده سالم نبود.",
+        [ErrorCodes.BackupInvalid] = "فایل پشتیبان سالم نیست یا مربوط به این نرم\u200Cافزار نیست.",
+        [ErrorCodes.RestoreFailed] = "بازیابی انجام نشد. اطلاعات فعلی دست\u200Cنخورده ماند.",
+
         // Common
         [ErrorCodes.ConcurrencyConflict] = "این اطلاعات هم\u200Cزمان توسط کاربر دیگری تغییر کرده است. لطفاً صفحه را بازخوانی کرده و دوباره تلاش کنید.",
         [ErrorCodes.OperationCancelled] = "عملیات لغو شد.",

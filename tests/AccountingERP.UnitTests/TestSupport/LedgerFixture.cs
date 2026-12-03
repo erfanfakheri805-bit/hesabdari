@@ -1,4 +1,5 @@
 using AccountingERP.Application.Accounts;
+using AccountingERP.Application.Companies;
 using AccountingERP.Application.FiscalYears;
 using AccountingERP.Application.Journals;
 using AccountingERP.Application.Reports;
@@ -30,6 +31,7 @@ internal sealed class LedgerFixture
     public LedgerFixture()
     {
         var unitOfWork = new InMemoryUnitOfWork();
+        var companies = new InMemoryCompanyRepository(Data);
         var accounts = new InMemoryAccountRepository(Data);
         var details = new InMemoryDetailAccountRepository(Data);
         var fiscalYears = new InMemoryFiscalYearRepository(Data);
@@ -41,6 +43,10 @@ internal sealed class LedgerFixture
         FiscalYears = new FiscalYearService(unitOfWork, fiscalYears, audit, Clock);
         Journals = new JournalService(unitOfWork, journals, accounts, details, fiscalYears, numbers, audit, Clock);
         Reports = new TrialBalanceService(journals, accounts);
+        Companies = new CompanyService(unitOfWork, companies, fiscalYears, accounts, audit, Clock);
+        Vouchers = new VoucherService(Journals);
+        Ledger = new LedgerService(journals);
+        Statements = new FinancialStatementsService(Reports);
     }
 
     public Guid CompanyId { get; } = Guid.NewGuid();
@@ -56,6 +62,14 @@ internal sealed class LedgerFixture
     public JournalService Journals { get; }
 
     public TrialBalanceService Reports { get; }
+
+    public CompanyService Companies { get; }
+
+    public VoucherService Vouchers { get; }
+
+    public LedgerService Ledger { get; }
+
+    public FinancialStatementsService Statements { get; }
 
     public async Task<Guid> OpenFiscalYearAsync(int jalaliYear = 1405)
     {
@@ -97,6 +111,23 @@ internal sealed class LedgerFixture
 
     public CreateJournalCommand Command(DateOnly date, string description, params JournalLineDraft[] lines) =>
         new(CompanyId, date, JournalEntryType.General, description, null, lines, User);
+
+    /// <summary>
+    /// Posts the reference scenario of the specification (capital 1,000,000; purchase 200,000; sale 350,000 with cost 200,000;
+    /// customer payment 150,000; supplier payment 100,000) on the given date.
+    /// </summary>
+    public async Task PostSmallBusinessScenarioAsync(TestChart chart, DateOnly date)
+    {
+        async Task PostAsync(string description, params JournalLineDraft[] lines) =>
+            await Journals.CreatePostedAsync(Command(date, description, lines));
+
+        await PostAsync("واریز سرمایه", new JournalLineDraft(chart.Bank, 1_000_000m, 0m), new JournalLineDraft(chart.Capital, 0m, 1_000_000m));
+        await PostAsync("خرید نسیه", new JournalLineDraft(chart.Inventory, 200_000m, 0m), new JournalLineDraft(chart.Payable, 0m, 200_000m, DetailAccountId: chart.Supplier));
+        await PostAsync("فروش نسیه", new JournalLineDraft(chart.Receivable, 350_000m, 0m, DetailAccountId: chart.Customer), new JournalLineDraft(chart.Sales, 0m, 350_000m));
+        await PostAsync("بهای تمام شده", new JournalLineDraft(chart.Cogs, 200_000m, 0m), new JournalLineDraft(chart.Inventory, 0m, 200_000m));
+        await PostAsync("دریافت از مشتری", new JournalLineDraft(chart.Cash, 150_000m, 0m), new JournalLineDraft(chart.Receivable, 0m, 150_000m, DetailAccountId: chart.Customer));
+        await PostAsync("پرداخت به تأمین کننده", new JournalLineDraft(chart.Payable, 100_000m, 0m, DetailAccountId: chart.Supplier), new JournalLineDraft(chart.Bank, 0m, 100_000m));
+    }
 
     /// <summary>Creates and posts a two-line entry (debit one account, credit another).</summary>
     public async Task<(Guid Id, long Number)> PostSimpleAsync(DateOnly date, Guid debitAccount, Guid creditAccount, decimal amount)

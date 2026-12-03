@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <Deterministic>true</Deterministic>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Authors>AccountingERP</Authors>
     <Product>AccountingERP</Product>
     <!-- Flip to true once the first CI run is green (see DEVELOPER.md). -->

@@ -103,3 +103,28 @@ a report can never show a total that the ledger does not contain.
 
 Creating, approving, posting, reversing and cancelling entries, creating or (de)activating accounts, and every fiscal-year change write an
 append-only record: user, UTC time, action, entity, id, old and new summary. Login, export, backup and permission events join it when those features exist.
+
+## 12. Quick vouchers (receipt and payment)
+
+`VoucherService` builds a two-line entry and posts it in one transaction: a **receipt** debits the cash/bank account and credits the counter account,
+a **payment** debits the counter account and credits the cash/bank account. The detail account (customer, supplier…) goes on the counter line.
+The entry is a normal journal entry; it can be reversed like any other.
+
+## 13. Ledger and statements
+
+* **Ledger** (`LedgerService`): one subsidiary account, optionally one detail account, optionally a date range. The opening balance is the net of everything
+  posted before the range; the running balance after each line is the opening balance plus the net of the lines so far (debit positive, credit negative).
+  The page window and the streamed export use the same query, so a page never disagrees with the file.
+* **Income statement**: revenue minus cost of goods and expenses over the range, from posted entries only.
+* **Balance sheet**: assets against liabilities, equity and the period result; a warning is shown if it does not balance.
+
+## 14. Display unit and typed amounts
+
+Amounts are stored in rials. The screens can show tomans (1 toman = 10 rials); the same unit is used when a person types an amount, and the form column titles
+name it. The conversion happens in one place (`AmountFormatter.TryParse` for input, `AmountFormatter.Format` for output), so stored data never depends on the display unit.
+
+## 15. Backup and restore
+
+A backup is made with SQLite's online backup API (consistent even while the application is open), verified with `PRAGMA integrity_check` and kept only if it is healthy.
+A restore is staged and applied at the next start, after a copy of the current database is saved as "before-restore". Backups are never overwritten.
+
