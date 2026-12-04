@@ -150,7 +150,7 @@ for code_name, needed in placeholder_args.items():
 report(not bad, "every placeholder in a Persian message is supplied where the error is raised", "\n".join(bad))
 
 # ---------------------------------------------------------------- 5. text hygiene
-all_text = [p for p in ROOT.rglob("*") if p.is_file() and p.suffix in {".cs", ".xaml", ".md", ".yml", ".csproj", ".props", ".sql", ".ps1", ".json", ".manifest"}
+all_text = [p for p in ROOT.rglob("*") if p.is_file() and p.suffix in {".cs", ".xaml", ".md", ".yml", ".csproj", ".props", ".sql", ".ps1", ".json", ".manifest", ".isl", ".iss"}
             and "/obj/" not in p.as_posix() and "/bin/" not in p.as_posix()]
 arabic = {"\u064A": "ARABIC YEH", "\u0643": "ARABIC KAF", "\u0649": "ALEF MAKSURA", "\u0640": "TATWEEL"}
 bad = []
@@ -280,6 +280,102 @@ for p in wpf_files:
             if re.search(r"(?<![\w.])%s\b" % name, code) and not has_using:
                 bad.append("%s uses %s but has no 'using %s;'" % (p.relative_to(ROOT), name, namespace))
 report(not bad, "WPF files import System.IO / System.Threading / System.Net.Http explicitly where they use them (%d files)" % len(wpf_files), "\n".join(sorted(set(bad))))
+
+# ---------------------------------------------------------------- 7c. missing using directives
+# Three CI builds in a row stopped on a missing 'using' (System.IO, then RenderMode, then JournalLineDraft in a test).
+# For every file: a type declared in this repository, or one of the well-known framework types below, that is used by its simple
+# name although its namespace is not in scope there (same or enclosing namespace, a using, a global using, a project <Using>).
+FRAMEWORK_TYPES = {
+    "System.Windows.Interop": ("RenderMode",),
+    "System.Windows.Media": ("RenderOptions",),
+    "System.Windows.Threading": ("DispatcherPriority",),
+    "System.Diagnostics": ("Stopwatch",),
+    "System.Globalization": ("CultureInfo", "NumberStyles", "DateTimeStyles"),
+    "System.Text": ("StringBuilder", "UTF8Encoding"),
+    "System.Text.RegularExpressions": ("Regex",),
+    "System.Collections.ObjectModel": ("ObservableCollection",),
+    "System.ComponentModel": ("INotifyPropertyChanged", "PropertyChangedEventArgs"),
+    "System.Runtime.CompilerServices": ("CallerMemberName",),
+}
+decl_re = re.compile(r"\b(?:class|record|struct|interface|enum)\s+([A-Z]\w*)")
+ns_re = re.compile(r"^\s*namespace\s+([\w.]+)\s*[;{]", re.M)
+using_re = re.compile(r"^\s*(?:global\s+)?using\s+(?!static\b)(?![\w.]+\s*=)([\w.]+)\s*;", re.M)
+global_using_re = re.compile(r"^\s*global\s+using\s+(?!static\b)([\w.]+)\s*;", re.M)
+use_re = re.compile(r"(?<![\w.@])([A-Z]\w*)\b(?!\s*(?:=(?![=>])|:(?!:)))")
+
+def project_dir(p):
+    for parent in p.parents:
+        if any(parent.glob("*.csproj")):
+            return parent
+    return ROOT
+
+declared = collections.defaultdict(set)
+file_ns = {}
+for p in cs_files:
+    m = ns_re.search(stripped[p])
+    file_ns[p] = m.group(1) if m else ""
+    for name in decl_re.findall(stripped[p]):
+        declared[name].add(file_ns[p])
+project_usings = collections.defaultdict(set)
+for p in cs_files:
+    pd = project_dir(p)
+    for csproj in pd.glob("*.csproj"):
+        project_usings[pd] |= set(re.findall(r'<Using\s+Include="([\w.]+)"', csproj.read_text(encoding="utf-8")))
+    project_usings[pd] |= set(global_using_re.findall(p.read_text(encoding="utf-8")))
+missing = []
+for p in cs_files:
+    raw = p.read_text(encoding="utf-8")
+    ns = file_ns[p]
+    visible = set(using_re.findall(raw)) | project_usings[project_dir(p)]
+    code = re.sub(r"^\s*(?:global\s+)?(?:using|namespace)\b[^\n]*", "", stripped[p], flags=re.M)
+    own = set(decl_re.findall(code))
+    members = set(re.findall(r"[\w>\]?]\s+([A-Z]\w*)\s*(?:\{|=|;|,|\)|=>)", code))
+    seen = set()
+    for name in use_re.findall(code):
+        if name in seen or name in own or name in members:
+            continue
+        seen.add(name)
+        if name in declared and not any(n == ns or ns.startswith(n + ".") or n in visible for n in declared[name]):
+            missing.append("%s uses %s without 'using %s;'" % (p.relative_to(ROOT), name, sorted(declared[name])[0]))
+        for namespace, names in FRAMEWORK_TYPES.items():
+            if name in names and namespace not in visible:
+                missing.append("%s uses %s without 'using %s;'" % (p.relative_to(ROOT), name, namespace))
+report(not missing, "every type used by its simple name has its namespace in scope (%d C# files)" % len(cs_files), "\n".join(sorted(set(missing))))
+
+# ---------------------------------------------------------------- 7d. installer scripts
+# The installer cannot be compiled here (ISCC needs Windows), so its typical slips are checked instead.
+iss_path, isl_path = ROOT / "installer" / "AccountingERP.iss", ROOT / "installer" / "Persian.isl"
+if iss_path.exists() or isl_path.exists():
+    problems = []
+    if not (iss_path.exists() and isl_path.exists()):
+        problems.append("installer/AccountingERP.iss and installer/Persian.isl must both exist")
+    else:
+        iss_bytes, isl_bytes = iss_path.read_bytes(), isl_path.read_bytes()
+        iss, isl = iss_bytes.decode("utf-8"), isl_bytes.decode("utf-8")
+        if any(b > 127 for b in iss_bytes):
+            problems.append("AccountingERP.iss must be ASCII only (a script without a BOM is read as ANSI); Persian text belongs in Persian.isl")
+        if isl_bytes.startswith(b"\xef\xbb\xbf"):
+            problems.append("Persian.isl must be UTF-8 without a BOM")
+        if not re.search(r"^AppId=\{\{[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}\s*$", iss, re.M):
+            problems.append("AppId must be a fixed GUID written as {{GUID} (one closing brace)")
+        for needed in ("RightToLeft=yes", "LanguageID=$0429", "LanguageCodePage=0"):
+            if needed not in isl:
+                problems.append("Persian.isl [LangOptions] lacks " + needed)
+        headers = re.findall(r"^\[(\w+)\]\s*$", isl, re.M)
+        bodies = re.split(r"^\[\w+\]\s*$", isl, flags=re.M)[1:]
+        sections = dict(zip(headers, bodies))
+        defined = set(re.findall(r"^(\w+)=", sections.get("CustomMessages", ""), re.M))
+        used = set(re.findall(r"\{cm:(\w+)", iss)) | set(re.findall(r"CustomMessage\('(\w+)'\)", iss))
+        problems += ["custom message '%s' is used by the script but not defined in Persian.isl" % m for m in sorted(used - defined)]
+        setup_body = dict(zip(re.findall(r"^\[(\w+)\]\s*$", iss, re.M), re.split(r"^\[\w+\]\s*$", iss, flags=re.M)[1:])).get("Setup", "")
+        problems += ["[Setup] line with a trailing comment (Inno would read it as part of the value): " + l.strip()
+                     for l in re.findall(r"^\w+=[^\n]*[ \t];[^\n]*$", setup_body, re.M)]
+        for needed in ("..\\publish\\win-x64", "Is64BitInstallMode", "OutputBaseFilename=AccountingERP-Setup-"):
+            if needed not in iss:
+                problems.append("AccountingERP.iss lacks " + needed)
+        if "MessagesFile: \"compiler:Default.isl,Persian.isl\"" not in iss:
+            problems.append("[Languages] must read Default.isl first and Persian.isl after it, so untranslated messages fall back to English")
+    report(not problems, "installer scripts: ASCII .iss, UTF-8 Persian.isl, RTL, fixed AppId, every {cm:...} defined", "\n".join(problems))
 
 # ---------------------------------------------------------------- 8. tests
 facts = theories = 0

@@ -1,6 +1,7 @@
 using AccountingERP.Application.Journals;
 using AccountingERP.Application.Reports;
 using AccountingERP.Domain.Accounts;
+using AccountingERP.Domain.Journals;
 using AccountingERP.UnitTests.TestSupport;
 
 namespace AccountingERP.UnitTests.Application;

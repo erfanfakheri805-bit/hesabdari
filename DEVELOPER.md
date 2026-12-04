@@ -112,3 +112,22 @@ Everything the user reads goes through `UiText.Amount` / `AmountFormatter.Format
 `JournalForm.*(…, UiText.Unit)` / `AmountFormatter.TryParse(text, unit, …)`, which converts back to rials. Never parse a typed amount with `PersianText.TryParseAmount`
 alone in a screen: it knows nothing about the unit. CSV exports (`ReportInput.Plain`) follow the same unit and the column titles name it.
 
+## Installer (Inno Setup)
+
+`installer/AccountingERP.iss` (ASCII only: Inno reads a script without a BOM as ANSI) and `installer/Persian.isl` (UTF-8 without a BOM) are compiled in CI
+by Inno Setup 6 (`ISCC /DAppVersion=... [/DHaveX86=1]`) into `artifacts/AccountingERP-Setup-<version>.exe`.
+
+* The wizard is `Default.isl` (English, complete) overlaid with `Persian.isl` (`MessagesFile: "compiler:Default.isl,Persian.isl"`), so a message that is not
+  translated stays English instead of missing. Right-to-left, Tahoma.
+* Per-user install by default (`PrivilegesRequired=lowest`; `/ALLUSERS` on the command line installs for everybody). User data lives in
+  `%LOCALAPPDATA%\AccountingERP` and is never touched by install, upgrade or uninstall.
+* It carries the `win-x64` build and, when CI managed to publish it, the `win-x86` build; `Check: Is64BitInstallMode` installs the matching one. Without the
+  x86 build the script refuses 32-bit Windows (`ArchitecturesAllowed=x64compatible`). `MinVersion=10.0.14393` (Windows 10 version 1607).
+* `[Code]` reads total memory (`GlobalMemoryStatusEx`) and the core count (`NUMBER_OF_PROCESSORS`), shows them on the welcome page and warns below 1.5 GB.
+  It deliberately does **not** write any application setting: the program measures the real machine at every start (see "Performance design"), which stays
+  right when memory is added or the data moves to another PC, while an install-time snapshot would go stale.
+* The CI step is `continue-on-error`: until the script has been through ISCC once, a mistake in it must not turn the build red. Make it blocking after the
+  first successful installer build. `scripts/static-checks.py` (7d) guards the typical slips (ASCII script, BOM-less UTF-8 messages, RTL options, AppId form,
+  every `{cm:...}` message defined, no trailing comments in `[Setup]`).
+* Build locally on Windows with `scripts/build-installer.ps1` (needs the .NET SDK and Inno Setup 6).
+

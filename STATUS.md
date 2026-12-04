@@ -7,12 +7,12 @@ Updated 2026-12-03, after the green GitHub Actions run of v0.1.0 + fix 1 and the
 This repository holds a first **usable** Persian accounting application for basic bookkeeping on Windows: company setup, chart of accounts,
 detail accounts, journal entries (draft, post, reverse, cancel), quick receipts and payments, account ledger, trial balance, income statement,
 balance sheet, CSV export, backup and restore, settings, and a performance profile that adapts to the computer.
-It does **not** have invoices, inventory, cheques, installments, payroll, tax, users and permissions, printing or an installer.
+It does **not** have invoices, inventory, cheques, installments, payroll, tax, users and permissions or printing; the Persian installer is written but has not been built yet.
 
 **Read this before trusting anything:** the foundation (v0.1.0 + fix 1) built green in CI and its tests passed. Everything added after
 that — the whole WPF screen layer, company setup, reports, backup, performance tuning, the rial/toman handling of typed amounts —
-has been checked only by static checks and Python ports. **No .NET compiler has seen it and no test has run on it.**
-Expect the first CI run of this version to show compile errors or failing tests.
+has been checked by static checks and Python ports, and its library C# has since been through the CI compiler. **The screens' XAML pass, the tests and the installer have not run on it.**
+Expect the next CI run to show more compile errors or failing tests.
 
 ## How it was verified — read this first
 
@@ -20,7 +20,7 @@ The code was written in an environment with **no .NET SDK and no network access 
 
 | Item | State |
 |---|---|
-| All C#, XAML and project files compile | **Known for v0.1.0 + fix 1 only:** CI built all seven projects, including the WPF project (the first run failed on a missing `System.IO`; fix 1 turned it green). **Everything written since — about 4,275 additional lines of production C# and all 17 XAML files — has never been compiled.** |
+| All C#, XAML and project files compile | **Mostly known.** CI built v0.1.0 + fix 1 green. The CI run of the v0.2 upload compiled Shared, Domain, Application and Infrastructure (about 4,275 more lines than v0.1.0) with **no errors** and reported exactly two mistakes, both a missing `using` (`App.xaml.cs`, one test file). Both are fixed, and `static-checks.py` now looks for that class of mistake (it found exactly those two before the fix and nothing on the green v0.1.0 tree). **Not yet seen by a compiler after the fixes:** the WPF project's XAML pass (it only runs once the C# compiles) and the test projects. |
 | 335 test cases (207 `[Fact]` + 23 `[Theory]` with 128 data rows) | **229 ran and passed in the green CI run** (the v0.1.0 suite, by my count, on the v0.1.0 code). **The others are new in this version and have never run, and the older ones now run against changed code.** |
 | EF Core mapping (tables, keys, conversions, indexes) | **Compiled and exercised by the integration tests in the green CI run (v0.1.0 model).** The `Companies` table was added afterwards (`database/schema-additions.sql`) and has never run through EF on real SQLite. |
 | Python steps on the GitHub Windows runner | **Passed on the first run:** the SQLite guard check and the static checks. |
@@ -30,6 +30,7 @@ The code was written in an environment with **no .NET SDK and no network access 
 | Static checks (`scripts/static-checks.py`) | **Pass:** balanced brackets in 103 C# files, 1057 `Type.Member` references resolve, all 52 error codes have one Persian message with every placeholder supplied, no Arabic letter variants in 144 text files, no `TODO`, no `float`/`double` in production code, XAML code-behind/handlers/resources/bindings/dialogs line up in 17 files, `InlineData` arity matches, WPF files import `System.IO` where they use it. The checker was mutation-tested (planted mistakes were caught). It is a safety net, **not** a compiler. |
 | The screens | **Never opened.** The user ran the green v0.1.0 package only: it started and showed an empty shell. The quoted button and column names of `USER-MANUAL-FA.md` were checked by script against the XAML and view-model strings. |
 | Performance tiers | The tier thresholds and the adaptive page size are covered by unit tests (written, not run). **Nothing was measured on a weak computer.** |
+| The installer scripts | **Never run through ISCC** (it needs Windows). Checked by `static-checks.py` (ASCII script, BOM-less UTF-8 Persian messages, RTL options, fixed AppId, every `{cm:...}` message defined; six planted mistakes were all caught) and against the Inno Setup documentation (multi-file `MessagesFile`, per-user install, `Check: Is64BitInstallMode`). The CI step is optional, so a mistake in the script cannot turn the portable build red. |
 | Windows support | Taken from Microsoft's .NET 10 supported-OS list (page updated 2026-04-06): Windows 11, and Windows 10 only in some enterprise/IoT editions; Windows 7 and 8 are not listed; out-of-support OS versions are not tested by .NET. |
 
 Size: 8,029 lines of production C# in 81 files, 842 lines of XAML, 4,290 lines of tests.
@@ -39,7 +40,7 @@ Size: 8,029 lines of production C# in 81 files, 842 lines of XAML, 4,290 lines o
 1. Upload the files of this version (the changed-files ZIP) to the repository and let **Actions → build** run.
 2. If a step is red, send the log of the **first** failing step. Most likely: compile errors in the WPF project, then test failures
    (a Jalali-date expectation, an EF mapping detail, a database guard, a view-model detail).
-3. When it is green, download the zip artifact, run `AccountingERP.exe` on a real Windows PC and walk through `USER-MANUAL-FA.md`.
+3. When it is green, download the `AccountingERP-Windows` artifact, run the installer `AccountingERP-Setup-<version>.exe` (or unzip a portable zip) on a real Windows PC and walk through `USER-MANUAL-FA.md`. If there is no installer, send the log of the Installer step.
    Report what looks wrong, with screenshots if possible.
 4. Only then: set `TreatWarningsAsErrors` to `true`, create the first migration (`scripts/add-migration.ps1`), bump the Microsoft packages to the latest 10.0.x patch.
 
@@ -80,8 +81,8 @@ NuGet audit reports these during restore; they do not stop the build:
 | 20 | Help + tutorials | Partial | Persian user manual written; no in-app help |
 | 21 | AI assistant | Not started | |
 | 22 | Cloud architecture | Not started | ports separate the use cases from SQLite, which is the groundwork |
-| 23 | Installer | Not started | CI produces a self-contained ReadyToRun zip with a checksum and a Persian start-here note |
-| 24 | GitHub Actions | Green for v0.1.0 + fix 1 | the first run failed at the WPF compile (fixed); this version has not run |
+| 23 | Installer | Written (never built) | Inno Setup script with a Persian right-to-left wizard, per-user install, automatic 32/64-bit choice, Windows-version gate, memory/core heads-up, uninstaller that keeps user data; built by an optional CI step next to the portable zips |
+| 24 | GitHub Actions | Green for v0.1.0 + fix 1 | the v0.2 run stopped at two missing `using`s (fixed); the fixed version has not run yet |
 | 25 | Testing | Partial | 229 cases passed in CI (v0.1.0); the rest of the 335 are new and have never run; no UI tests, no crash tests |
 | 26 | Final QA | Not started | |
 | 27 | Release | Not started | the release quality gate cannot be signed off |
@@ -96,10 +97,11 @@ NuGet audit reports these during restore; they do not stop the build:
 * **Persian**: error catalog (52 codes), enum labels, Jalali dates, digit and letter normalization, amount parsing and display in rial or toman.
 * **Database**: guards, CHECK constraints, unique indexes, foreign keys, WAL, append-only audit trail, per-tier cache/mmap/temp-store tuning, online backup and verified restore.
 * **App**: right-to-left shell, setup screen, 14 further views and dialogs, per-monitor DPI manifest, data folder separate from the program, one instance per data folder, window shown before database work, hardware probe (memory and cores → Low/Normal/High), software rendering without a GPU, structured JSON-lines log, Persian crash message.
+* **Installer (written, never built)**: Inno Setup script with a Persian right-to-left wizard, per-user install without administrator rights, automatic 32/64-bit build choice, Windows-version gate, memory/core heads-up, Start-menu and optional desktop shortcuts, an uninstaller that keeps the user's data; built by an optional CI step.
 
 ## Known limitations and decisions
 
-* **Windows 7, 8 and 32-bit Windows are not supported** (.NET 10, and CI publishes `win-x64` only). A `win-x86` package is possible; it has not been built.
+* **Windows 7 and 8 are not supported** (.NET 10 does not run on them). 32-bit Windows 10 is served by an optional `win-x86` build that CI now tries to produce and the installer picks by itself; it has never been run on real 32-bit hardware.
 * The in-process write gate serializes writers inside one process only; a server needs row-level control.
 * No authentication or permissions: the user name is the Windows user name. One company per data folder.
 * A draft cannot be edited yet (cancel it and enter it again). The fiscal year cannot be closed from the screens yet.
@@ -107,7 +109,6 @@ NuGet audit reports these during restore; they do not stop the build:
 * No printing, no PDF export.
 * Dates use .NET's `PersianCalendar`; if it ever disagrees with the official calendar, swap the implementation behind `JalaliDate`.
 * `TreatWarningsAsErrors` is off until the first green build.
-* The `installer/` folder does not exist yet because there is nothing to put in it (Git does not track empty folders).
 * The NAVID 3 screenshots mentioned in the specification never arrived (only the text). The screens were designed from the text, so the layout may differ from what the user expects.
 * Researched so far: the .NET support lifecycle (.NET 10 LTS; .NET 8 and 9 ended support in November 2026), the .NET 10 supported-OS list, and the rial redenomination (display unit kept configurable).
   Not yet researched: e-invoicing, VAT, payroll and insurance rules (their phases have not started; they must be configurable and versioned).

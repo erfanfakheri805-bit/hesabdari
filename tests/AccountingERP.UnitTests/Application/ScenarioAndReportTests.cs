@@ -131,7 +131,7 @@ public class TrialBalanceTests
         var report = await ledger.Reports.GetTrialBalanceAsync(ledger.CompanyId, yearId);
 
         Assert.Equal(1000m, report.TotalDebit);
-        Assert.Equal(DocumentStateOf(ledger, draft), DocumentState.Draft);
+        Assert.Equal(DocumentState.Draft, DocumentStateOf(ledger, draft));
     }
 
     [Fact]

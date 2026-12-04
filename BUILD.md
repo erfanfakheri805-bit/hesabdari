@@ -30,21 +30,29 @@ but the WPF project can only be compiled (`EnableWindowsTargeting` is on), not r
 | `tests/AccountingERP.UnitTests` | Persian text, Jalali dates, rounding/allocation, journal rules, fiscal years, services with in-memory ports, Persian messages | nothing |
 | `tests/AccountingERP.IntegrationTests` | real SQLite file: persistence, database guards, rollback after a flush, concurrent posting | write access to the temp folder |
 
-## Release package (self-contained, win-x64)
+## Release files (installer + portable zips)
 
 ```powershell
-./scripts/publish.ps1
+./scripts/build-installer.ps1   # installer + portable zips + SHA256SUMS (needs the .NET SDK and Inno Setup 6, Windows)
+./scripts/publish.ps1           # the portable x64 zip only
 ```
 
-creates `artifacts/AccountingERP-Windows-x64.zip` and `artifacts/SHA256SUMS.txt`. The same steps run in `.github/workflows/build.yml`
-(restore, guard check, build, test, publish, package, upload). The workflow fails when any test fails.
+CI (`.github/workflows/build.yml`) does the same on `windows-latest` and uploads one artifact, **AccountingERP-Windows**, holding:
 
-The package is published **ReadyToRun** (pre-compiled, so the application starts quickly on weak computers) without debug symbols and
-with `assets/START-HERE-FA.txt` copied next to the program. If the ReadyToRun step fails in CI, the workflow publishes once more without it
-and prints a warning. The target is Windows 11 and Windows 10, 64-bit; Windows 7/8 and 32-bit Windows are not supported.
+* `AccountingERP-Setup-<version>.exe`: the Persian installer. Per-user install without administrator rights, picks the 32-bit or the 64-bit build
+  by itself, Start-menu and optional desktop shortcuts, uninstaller, never touches the user's data. It is an **optional** step: if it fails, the
+  portable files are still produced and the log of the "Installer" step says why.
+* `AccountingERP-Portable-x64.zip` and, when the optional 32-bit publish worked, `AccountingERP-Portable-x86.zip`: unzip and run `AccountingERP.exe`.
+* `SHA256SUMS.txt`: checksums of the files above.
+
+Steps: restore, guard check, build, test (the workflow fails if a test fails), publish x64, publish x86 (optional), installer (optional), package, checksums, upload.
+
+Every build is self-contained and **ReadyToRun** (pre-compiled, so the program starts quickly on weak computers) without debug symbols with
+`assets/START-HERE-FA.txt` next to the program. If ReadyToRun fails, the workflow publishes once more without it and prints a warning.
+Targets: Windows 11 and Windows 10; Windows 7 and 8 cannot run .NET 10.
 
 A single-file EXE is intentionally not produced (SQLite ships a native library; reliability wins over a single file).
-The Windows installer is not built yet (see STATUS.md).
+The installer script is described in DEVELOPER.md ("Installer"); it has not been through Inno Setup yet (see STATUS.md).
 
 ## Database migrations
 
